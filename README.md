@@ -9,7 +9,7 @@ This is a separate Flutter app based on the supplied geofence registration scree
 3. Apply [`supabase/migrations/20261203000000_create_registrations.sql`](supabase/migrations/20261203000000_create_registrations.sql) in the project's SQL Editor. The attempt to apply it through the connected Supabase tools failed while the database connection was rejecting credentials, so the table is not confirmed as present yet.
 4. Copy the Project URL and **publishable** key from the project's Connect dialog. Do not use a `service_role` or secret key in the app.
 
-This app is configured for the TYLO Supabase project's URL and publishable key in `codemagic.yaml`. The publishable key is intended for client use; never put a service-role or secret key in a mobile app.
+This app is configured for the Supabase project supplied for this app in `codemagic.yaml`. The publishable key is intended for client use; never put a service-role or secret key in a mobile app. The connected Supabase account cannot currently access this project, so the SQL migration still needs to be run in that project's SQL Editor and Anonymous Sign-Ins enabled before the app can save data.
 
 ## Install and run
 

@@ -6,8 +6,8 @@ workflows:
     environment:
       flutter: stable
       vars:
-        SUPABASE_URL: https://hqhbpucsvputiibmyhxi.supabase.co
-        SUPABASE_PUBLISHABLE_KEY: sb_publishable_yetSvG_L9FM2UuK3uw4wLA_4WL5vhzy
+        SUPABASE_URL: https://fvwzhjgnkdasvtkcryyd.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_aUSyFwo5aIuQ9VqX-hOUAA__EJo-wlW
     scripts:
       - name: Generate Android platform files
         script: |
