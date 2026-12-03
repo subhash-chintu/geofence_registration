@@ -1,0 +1,28 @@
+workflows:
+  android-apk:
+    name: Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      vars:
+        SUPABASE_URL: https://hqhbpucsvputiibmyhxi.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_yetSvG_L9FM2UuK3uw4wLA_4WL5vhzy
+    scripts:
+      - name: Generate Android platform files
+        script: |
+          if [ ! -d android ]; then
+            flutter create --project-name geofence_registration --platforms android .cm_scaffold
+            cp -R .cm_scaffold/android ./android
+            cp .cm_scaffold/.metadata ./.metadata
+            rm -rf .cm_scaffold
+          fi
+      - name: Resolve Flutter packages
+        script: flutter pub get
+      - name: Build installable APK
+        script: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
