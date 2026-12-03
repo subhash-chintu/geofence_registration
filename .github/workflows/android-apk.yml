@@ -1,0 +1,53 @@
+name: Android APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          if [ ! -d android ]; then
+            flutter create --project-name geofence_registration --platforms android .ci_scaffold
+            cp -R .ci_scaffold/android ./android
+            cp .ci_scaffold/.metadata ./.metadata
+            rm -rf .ci_scaffold
+          fi
+
+      - name: Resolve Flutter packages
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: >-
+          flutter build apk --debug
+          --dart-define=SUPABASE_URL=https://hqhbpucsvputiibmyhxi.supabase.co
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_yetSvG_L9FM2UuK3uw4wLA_4WL5vhzy
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: geofence-registration-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
