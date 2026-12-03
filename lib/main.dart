@@ -49,8 +49,6 @@ class Registration {
     required this.name,
     required this.phone,
     required this.email,
-    required this.latitude,
-    required this.longitude,
     required this.createdAt,
   });
 
@@ -58,8 +56,6 @@ class Registration {
   final String name;
   final String phone;
   final String email;
-  final double latitude;
-  final double longitude;
   final DateTime createdAt;
 
   factory Registration.fromMap(Map<String, dynamic> row) => Registration(
@@ -67,34 +63,9 @@ class Registration {
         name: row['name'] as String,
         phone: row['phone'] as String,
         email: row['email'] as String,
-        latitude: (row['latitude'] as num).toDouble(),
-        longitude: (row['longitude'] as num).toDouble(),
         createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
       );
 }
-
-class PolygonGeofence {
-  const PolygonGeofence(this.vertices);
-  final List<GeoPoint> vertices;
-  bool get isValid => vertices.length >= 3;
-
-  bool contains(GeoPoint point) {
-    if (!isValid) return false;
-    var inside = false;
-    var j = vertices.length - 1;
-    for (var i = 0; i < vertices.length; i++) {
-      final a = vertices[i];
-      final b = vertices[j];
-      final crosses = (a.lng > point.lng) != (b.lng > point.lng) &&
-          point.lat < (b.lat - a.lat) * (point.lng - a.lng) / (b.lng - a.lng) + a.lat;
-      if (crosses) inside = !inside;
-      j = i;
-    }
-    return inside;
-  }
-}
-
-enum MapMode { drawFence, placeLocation }
 
 class RegistrationApp extends StatelessWidget {
   const RegistrationApp({super.key});
@@ -131,8 +102,6 @@ class _RegistrationHomeState extends State<RegistrationHome> {
     const GeoPoint(17.4410, 78.3775),
   ];
 
-  MapMode _mode = MapMode.drawFence;
-  GeoPoint? _userLocation;
   int _tab = 0;
   bool _saving = false;
   bool _loading = false;
@@ -168,7 +137,7 @@ class _RegistrationHomeState extends State<RegistrationHome> {
       await _ensureSession();
       final rows = await _supabase
           .from('geofence_registrations')
-          .select('id, name, phone, email, latitude, longitude, created_at')
+          .select('id, name, phone, email, created_at')
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() => _registrations = rows.map((row) => Registration.fromMap(row)).toList());
@@ -204,20 +173,6 @@ class _RegistrationHomeState extends State<RegistrationHome> {
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    final location = _userLocation;
-    final geofence = PolygonGeofence(_fence);
-    if (!geofence.isValid) {
-      _showMessage('Draw a geofence with at least 3 points.');
-      return;
-    }
-    if (location == null) {
-      _showMessage('Select a user location on the map first.');
-      return;
-    }
-    if (!geofence.contains(location)) {
-      _showMessage('This location is outside the geofence, so it was not saved.');
-      return;
-    }
 
     setState(() => _saving = true);
     try {
@@ -227,14 +182,15 @@ class _RegistrationHomeState extends State<RegistrationHome> {
         'name': _name.text.trim(),
         'phone': _phone.text.trim(),
         'email': _email.text.trim(),
-        'latitude': location.lat,
-        'longitude': location.lng,
+        // The existing database schema requires coordinates. Use neutral placeholders
+        // until the schema can be changed; these are not user-provided location data.
+        'latitude': 0.0,
+        'longitude': 0.0,
       });
       _name.clear();
       _phone.clear();
       _email.clear();
       setState(() {
-        _userLocation = null;
         _tab = 1;
       });
       await _loadRegistrations();
@@ -285,15 +241,6 @@ class _RegistrationHomeState extends State<RegistrationHome> {
                     ? 'Enter a valid email address'
                     : null),
             const SizedBox(height: 18),
-            SegmentedButton<MapMode>(
-              segments: const [
-                ButtonSegment(value: MapMode.drawFence, icon: Icon(Icons.polyline), label: Text('Draw zone')),
-                ButtonSegment(value: MapMode.placeLocation, icon: Icon(Icons.place_outlined), label: Text('Set location')),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (value) => setState(() => _mode = value.first),
-            ),
-            const SizedBox(height: 10),
             _buildMap(),
             const SizedBox(height: 8),
             Row(children: [
@@ -306,7 +253,7 @@ class _RegistrationHomeState extends State<RegistrationHome> {
                 icon: const Icon(Icons.delete_outline), label: const Text('Clear zone'),
               ),
               const Spacer(),
-              Text(_userLocation == null ? 'Location not set' : 'Location set'),
+              Text('${_fence.length} zone points'),
             ]),
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -336,25 +283,15 @@ class _RegistrationHomeState extends State<RegistrationHome> {
           borderRadius: BorderRadius.circular(14),
           child: LayoutBuilder(builder: (context, constraints) {
             final size = Size(constraints.maxWidth, constraints.maxHeight);
-            final userPoint = _userLocation == null ? null : _geoToOffset(_userLocation!, size);
-            final isInside = _userLocation != null && PolygonGeofence(_fence).contains(_userLocation!);
             return GestureDetector(
               onTapDown: (event) {
                 final point = _offsetToGeo(event.localPosition, size);
-                setState(() {
-                  if (_mode == MapMode.drawFence) {
-                    _fence.add(point);
-                  } else {
-                    _userLocation = point;
-                  }
-                });
+                setState(() => _fence.add(point));
               },
               child: CustomPaint(
                 size: size,
                 painter: _GeofencePainter(
                   fencePoints: _fence.map((point) => _geoToOffset(point, size)).toList(),
-                  userPoint: userPoint,
-                  isInside: isInside,
                 ),
                 child: Align(
                   alignment: Alignment.topLeft,
@@ -362,9 +299,7 @@ class _RegistrationHomeState extends State<RegistrationHome> {
                     margin: const EdgeInsets.all(9),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(8)),
-                    child: Text(_mode == MapMode.drawFence
-                        ? 'Tap to add zone corners'
-                        : 'Tap once to place the user location'),
+                    child: const Text('Tap to add geofence corners'),
                   ),
                 ),
               ),
@@ -412,7 +347,6 @@ class _RegistrationHomeState extends State<RegistrationHome> {
                 const Divider(height: 20),
                 _detailLine(Icons.phone_outlined, item.phone),
                 _detailLine(Icons.email_outlined, item.email),
-                _detailLine(Icons.location_on_outlined, '${item.latitude.toStringAsFixed(6)}, ${item.longitude.toStringAsFixed(6)}'),
                 _detailLine(Icons.schedule, _formatDate(item.createdAt)),
               ]),
             ),
@@ -432,10 +366,8 @@ class _RegistrationHomeState extends State<RegistrationHome> {
 }
 
 class _GeofencePainter extends CustomPainter {
-  const _GeofencePainter({required this.fencePoints, required this.userPoint, required this.isInside});
+  const _GeofencePainter({required this.fencePoints});
   final List<Offset> fencePoints;
-  final Offset? userPoint;
-  final bool isInside;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -463,13 +395,6 @@ class _GeofencePainter extends CustomPainter {
         canvas.drawCircle(point, 6, Paint()..color = Colors.indigo);
         canvas.drawCircle(point, 3, Paint()..color = Colors.white);
       }
-    }
-    // The map starts without a user marker; draw it only after an explicit tap in Set location mode.
-    if (userPoint != null) {
-      final color = isInside ? Colors.green.shade700 : Colors.red.shade700;
-      canvas.drawCircle(userPoint!, 14, Paint()..color = color.withValues(alpha: .22));
-      canvas.drawCircle(userPoint!, 7, Paint()..color = color);
-      canvas.drawCircle(userPoint!, 7, Paint()..color = Colors.white..strokeWidth = 2..style = PaintingStyle.stroke);
     }
   }
 

@@ -42,7 +42,7 @@ This folder is a standalone Git repository root. Push it to GitHub, connect that
 
 ## App behavior
 
-- The initial map has no user pin. The pin appears only after you choose **Set location** and tap the map.
-- Submissions are accepted only when the selected point is inside the drawn polygon.
+- The map only draws geofence corners; there is no user-location picker or map pin.
+- To preserve the existing database schema, saved rows receive `0, 0` for the required latitude and longitude columns. The Saved page does not display these placeholder values.
 - **Saved** shows records belonging to this device's anonymous Supabase account. An anonymous account cannot be recovered after app data is cleared or the app is reinstalled. Add a permanent sign-in method before using this for records that must follow a person across devices.
 - The map is a simple interactive geofence canvas with the original sample Hyderabad bounds; it is not a live street map or GPS location provider.
